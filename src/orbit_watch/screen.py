@@ -79,7 +79,7 @@ def _candidates(cat: Catalog, start: dt.datetime, cfg: ScreenConfig, verbose: bo
             dmin = np.linalg.norm(dr + dv * tstar[:, None], axis=1)
             hit = dmin < keep_km
             out_i.append(i[hit]); out_j.append(j[hit]); out_t.append(t_s + tstar[hit])
-        if verbose:
+        if verbose and (c0 // cfg.chunk_steps) % max(1, (n_steps // cfg.chunk_steps) // 10) == 0:
             done = ks[-1] + 1
             el = time.time() - t_wall
             print(f"  swept {done}/{n_steps} steps ({100*done/n_steps:.0f}%), "
@@ -188,7 +188,9 @@ def _cli() -> None:
     ap.add_argument("--threshold", type=float, default=5.0, help="km")
     ap.add_argument("--step", type=float, default=30.0, help="coarse step, seconds")
     ap.add_argument("--start", help="ISO UTC start; default = snapshot time")
-    ap.add_argument("--out", help="CSV path; default data/screen_<date>_<stamp>.csv")
+    ap.add_argument("--supgp-starlink", action="store_true",
+                    help="use SpaceX's SupGP elements for Starlink instead of GP")
+    ap.add_argument("--out", help="CSV path; default data/screen_<date>_<stamp>[_supgp].csv")
     a = ap.parse_args()
 
     day = Path(a.day_dir)
@@ -198,13 +200,14 @@ def _cli() -> None:
         y, m, d = (int(p) for p in day.parts[-3:])
         start = dt.datetime(y, m, d, int(a.stamp[:2]), int(a.stamp[2:]), tzinfo=dt.timezone.utc)
 
-    cat = leo_only(load_snapshot(day, a.stamp))
+    cat = leo_only(load_snapshot(day, a.stamp, supgp_starlink=a.supgp_starlink))
     cfg = ScreenConfig(threshold_km=a.threshold, step_s=a.step, days=a.days)
     print(f"{len(cat)} LEO objects, {a.days} days from {start:%Y-%m-%d %H:%M} UTC, "
           f"threshold {a.threshold} km, step {a.step} s (search radius {cfg.search_radius_km:.0f} km)")
     df = screen(cat, start, cfg, verbose=True)
 
-    out = Path(a.out or f"data/screen_{start:%Y%m%d}_{a.stamp}.csv")
+    tag = "_supgp" if a.supgp_starlink else ""
+    out = Path(a.out or f"data/screen_{start:%Y%m%d%H%M}_from_{a.stamp}{tag}.csv")
     out.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(out, index=False)
 

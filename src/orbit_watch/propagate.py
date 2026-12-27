@@ -26,8 +26,12 @@ LEO_PERIGEE_MAX_KM = 2000.0
 
 # GP data sets that make up one catalog snapshot (SupGP is kept separate: it is
 # operator data used as "truth" for the error model, not part of the catalog).
-GP_SETS = ("active", "fengyun-1c-debris", "cosmos-2251-debris",
+# Snapshots before 2026-12-27 have only four debris clouds; later ones have all
+# named debris and rocket bodies plus analyst objects. Missing files are skipped.
+GP_SETS = ("active", "debris", "rocket-bodies", "analyst",
+           "fengyun-1c-debris", "cosmos-2251-debris",
            "iridium-33-debris", "cosmos-1408-debris")
+MAX_SATREC_ID = 339999      # the sgp4 library refuses larger catalog numbers
 
 
 @dataclass
@@ -61,24 +65,59 @@ def parse_omm_csv_text(text: str) -> list[dict]:
     return list(omm.parse_csv(io.StringIO(text)))
 
 
-def build_catalog(rows: list[dict]) -> Catalog:
-    """Turn OMM rows into Satrec objects. Keeps one row per NORAD ID (latest epoch)."""
+_OPTIONAL_DEFAULTS = {"CLASSIFICATION_TYPE": "U", "OBJECT_ID": "", "EPHEMERIS_TYPE": "0",
+                      "ELEMENT_SET_NO": "0", "REV_AT_EPOCH": "0", "MEAN_MOTION_DDOT": "0"}
+
+
+def _init_satrec(r: dict) -> Satrec:
+    """omm.initialize, tolerant of bookkeeping fields that some feeds (e.g. SupGP) leave blank."""
+    fields = dict(r)
+    for k, default in _OPTIONAL_DEFAULTS.items():
+        if not str(fields.get(k, "")).strip():
+            fields[k] = default
+    if "." not in fields["EPOCH"]:          # SGP4's parser wants fractional seconds
+        fields["EPOCH"] += ".000000"
+    if int(fields["NORAD_CAT_ID"]) > MAX_SATREC_ID:
+        fields["NORAD_CAT_ID"] = "0"        # a label only; the real ID stays in Catalog.rows
+    sat = Satrec()
+    omm.initialize(sat, fields)
+    return sat
+
+
+def latest_per_object(rows: list[dict]) -> dict[str, dict]:
     latest: dict[str, dict] = {}
     for r in rows:
         key = r["NORAD_CAT_ID"]
         if key not in latest or r["EPOCH"] > latest[key]["EPOCH"]:
             latest[key] = r  # ISO epochs compare correctly as strings
+    return latest
+
+
+def build_catalog(rows: list[dict], override: list[dict] | None = None) -> Catalog:
+    """Turn OMM rows into Satrec objects, one per NORAD ID (latest epoch).
+
+    `override` rows (e.g. operator SupGP data) replace the GP row for any object
+    they cover, whatever the epochs.
+    """
+    latest = latest_per_object(rows)
+    if override:
+        for key, r in latest_per_object(override).items():
+            if key in latest:
+                latest[key] = {**r, "OBJECT_NAME": latest[key]["OBJECT_NAME"], "_source": "supgp"}
     kept, sats = [], []
     for r in latest.values():
-        sat = Satrec()
-        omm.initialize(sat, r)
+        sats.append(_init_satrec(r))
         kept.append(r)
-        sats.append(sat)
     return Catalog(kept, sats)
 
 
-def load_snapshot(day_dir: str | Path, stamp: str, sets=GP_SETS) -> Catalog:
-    """Load one archived snapshot, e.g. load_snapshot('snapshots/2026/12/26', '2007')."""
+def load_snapshot(day_dir: str | Path, stamp: str, sets=GP_SETS,
+                  supgp_starlink: bool = False) -> Catalog:
+    """Load one archived snapshot, e.g. load_snapshot('snapshots/2026/12/26', '2007').
+
+    supgp_starlink=True swaps Starlink's GP elements for SpaceX's own SupGP fit,
+    which is made forward from their planned trajectory (manoeuvres included).
+    """
     rows: list[dict] = []
     for name in sets:
         p = Path(day_dir) / f"{stamp}_{name}.csv.gz"
@@ -86,7 +125,13 @@ def load_snapshot(day_dir: str | Path, stamp: str, sets=GP_SETS) -> Catalog:
             rows.extend(read_omm_csv(p))
     if not rows:
         raise FileNotFoundError(f"no snapshot files for {stamp} in {day_dir}")
-    return build_catalog(rows)
+    override = None
+    if supgp_starlink:
+        p = Path(day_dir) / f"{stamp}_supgp-starlink.csv.gz"
+        if not p.exists():
+            raise FileNotFoundError(f"no SupGP Starlink file for {stamp} in {day_dir}")
+        override = read_omm_csv(p)
+    return build_catalog(rows, override)
 
 
 # ---------------------------------------------------------------- orbit geometry
