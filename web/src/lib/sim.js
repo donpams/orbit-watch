@@ -13,6 +13,8 @@ export class Sim {
     this.playing = true
     this.frames = new Map()
     this.pending = new Set()
+    this.traffic = [] // objects near the selected one
+    this.hot = [] // objects drawn brighter
     this.shown = null // {a, b, index}: the pair of frames being drawn between
   }
 
@@ -30,10 +32,25 @@ export class Sim {
       this.worker.terminate()
       this.ready = false
       this.pending.clear()
+      this.frames.clear()
+      this.shown = null
     }
   }
 
   get offsetH() { return (this.now - this.base) / 3_600_000 }
+
+  setTraffic(list, me) {
+    this.traffic = list
+    this.hot = me === null ? [] : [me, ...list.map((t) => t.k)]
+    this.hotChanged = true
+  }
+
+  /** The bright list if it changed since last asked, else null. */
+  takeHot() {
+    if (!this.hotChanged) return null
+    this.hotChanged = false
+    return this.hot
+  }
 
   toggle() { this.playing = !this.playing }
 

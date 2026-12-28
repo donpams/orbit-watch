@@ -10,8 +10,10 @@ export default function TimeBar({ sim, refresh }) {
   const h = sim.offsetH
   return (
     <section className="time" aria-label="Time controls">
-      <button type="button" className="play" onClick={act(() => sim.toggle())}>
-        {sim.playing ? 'Pause' : 'Play'}
+      <button type="button" className="play" aria-label={sim.playing ? 'Pause' : 'Play'} onClick={act(() => sim.toggle())}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d={sim.playing ? 'M8 6v12M16 6v12' : 'M8 5.5v13l10-6.5z'} />
+        </svg>
       </button>
       <div className="clock">
         <output>{stamp.format(sim.now)} UTC</output>

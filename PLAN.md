@@ -17,6 +17,10 @@
 - **Week 3 done.** Given SOCRATES's own element sets, our screen reproduces 855 of 857 comparable events (median difference 0.3 m, max 8.6 m; the other 2 used elements we don't have). With data ~4 h older it finds 49.6%, because new elements move the predictions. See `docs/SOCRATES_COMPARISON.md`.
 - **Decision: Starlink horizon ~1 day.** Median Starlink error passes the 5 km threshold within a day (GP 9.9 km at 25 h). SupGP is better only for the first hours (1.3 vs 4.2 km at 10 h). The site shows Starlink events for about a day ahead at most, using SupGP; the horizon for other objects gets set in Week 5.
 - **Catalog widened** from ~19,700 objects: archiver now collects all named debris, rocket bodies and analyst objects. Dead satellites still missing.
+- **Week 4 done.** 3D viewer: every LEO object moving live, search, filters, 72 h time slider, nearby traffic within 500 km, ride-along camera. Browser and Python positions agree within 16 cm across the whole catalog.
+- **Look:** matches Bird Strike Radar (black land, slate sea, teal accents, Space Grotesk and JetBrains Mono). A photo-realistic Earth was tried and dropped.
+- **Speed lesson:** screen-wide glow, edge-smoothing and blurred panels made it choppy, so effects are drawn per object. `?stats` shows frame rate. A steady 30 frames/s usually means a battery saver, not the site.
+- **Before going public:** ask CelesTrak whether publishing the viewer's `catalog.json` is fine. It is git-ignored until then.
 - **Archive growth:** ~3 MB/day before the catalog was widened, more after; check the size monthly. Fine through v1; revisit (thin to one snapshot/day, or move to release assets) before then.
 
 ---
@@ -77,7 +81,7 @@ React + Vite + react-three-fiber site (GitHub Pages)
 | 1 ✅ | Dec 27 | Propagation: load OMM → sgp4 → positions; frame conversion (TEME → Earth-fixed / inertial for display). Unit tests against the published SGP4 verification cases. | Test vectors pass; ISS position sanity-checked |
 | 2 ✅ | Dec 28 | Screening: altitude-overlap filter → spatial grid → refine time and distance of closest approach. Time it. | All-LEO screen over 7 days runs in minutes, not hours |
 | 3 ✅ | Jan 4 | Compare our close approaches with SOCRATES Plus. Explain the differences. | Overlap table + written explanation of misses |
-| 4 | Jan 11 | **3D viewer v0**: globe, all objects as instanced points colored by type, click → details, time slider. satellite.js in a Worker. JS-vs-Python position test. | Smooth at full catalog on a laptop; cross-check test passes |
+| 4 ✅ | Jan 11 | **3D viewer v0**: globe, all objects as instanced points colored by type, click → details, time slider. satellite.js in a Worker. JS-vs-Python position test. | Smooth at full catalog on a laptop; cross-check test passes |
 | 5 | Jan 18 | **Error-growth model**: predict from each archived snapshot, compare with later snapshots / SupGP; along-track, cross-track and radial error vs prediction age, by altitude, type and drag. Detect and exclude maneuvers. | Error curves + holdout check that predicted error spreads cover reality ~90% of the time |
 | 6 | Jan 25 | **Collision probability**: standard short-encounter 2D method + Monte Carlo cross-check; collision radius from size class. Validate on reference test cases. | Matches references; Monte Carlo agrees |
 | 7 | Feb 1 | **ESA warning data**: predict final risk from warnings ≥ 2 days out. Baseline = "latest warning's risk" (hard to beat). Report honestly either way. | Model vs baseline on held-out events |
